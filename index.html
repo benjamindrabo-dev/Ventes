@@ -59,13 +59,13 @@
 <h2 id="h-sem"></h2>
 <table><thead><tr>
   <th>Semaine</th><th>Jours</th><th>Commandes</th><th>CA net USD</th><th>CA net CAD</th>
-  <th>COGS CAD</th><th>Marge brute CAD</th><th>Remb. CAD</th><th>Bénéfice net CAD</th>
+  <th>COGS CAD</th><th>Marge brute CAD</th><th>Dépenses pub CAD</th><th>Remb. CAD</th><th>Bénéfice net CAD</th>
 </tr></thead><tbody id="sb"></tbody><tfoot id="sf"></tfoot></table>
 
 <h2 id="h-jour"></h2>
 <table><thead><tr>
   <th>Date</th><th>Commandes</th><th>CA net USD</th><th>CA net CAD</th>
-  <th>COGS CAD</th><th>Marge brute CAD</th><th>Remb. CAD</th><th>Bénéfice net CAD</th>
+  <th>COGS CAD</th><th>Marge brute CAD</th><th>Dépenses pub CAD</th><th>Remb. CAD</th><th>Bénéfice net CAD</th>
 </tr></thead><tbody id="tb"></tbody><tfoot id="tf"></tfoot></table>
 
 <div id="couverture-couts" class="foot"></div>
@@ -131,8 +131,8 @@ function libelleSemaine(lundi){
 const parMois = {};
 D.rows.forEach(r=>{
   const k = ym(r);
-  const m = parMois[k] || (parMois[k] = {jours:0,cmd:0,usd:0,cad:0,cogs:0,marge:0,remb:0,benef:0,resv:0,manquants:0});
-  m.jours++; m.cmd+=r[1]; m.usd+=r[2]; m.cad+=r[3]; m.cogs+=r[4]; m.marge+=r[5]; m.remb+=remb(r); m.benef+=benef(r); m.resv+=benef(r)*part(r); m.manquants+=devisManquants(r);
+  const m = parMois[k] || (parMois[k] = {jours:0,cmd:0,usd:0,cad:0,cogs:0,marge:0,pub:0,remb:0,benef:0,resv:0,manquants:0});
+  m.jours++; m.cmd+=r[1]; m.usd+=r[2]; m.cad+=r[3]; m.cogs+=r[4]; m.marge+=r[5]; m.pub+=(r[7]||0); m.remb+=remb(r); m.benef+=benef(r); m.resv+=benef(r)*part(r); m.manquants+=devisManquants(r);
 });
 
 /* ---------- navigation par mois ---------- */
@@ -167,6 +167,7 @@ function render(k){
     <div class="kpi hl"><div class="lab">CA net du mois CAD</div><div class="val gold">${f(cur.cad)}</div></div>
     <div class="kpi"><div class="lab">COGS du mois CAD</div><div class="val">${f(cur.cogs)}</div></div>
     <div class="kpi"><div class="lab">Marge brute du mois CAD</div><div class="val">${f(cur.marge)}</div></div>
+    <div class="kpi"><div class="lab">Dépenses publicitaires du mois CAD</div><div class="val neg">${f(cur.pub)}</div></div>
     <div class="kpi"><div class="lab">Remboursements du mois CAD</div><div class="val neg">${f(cur.remb)}</div></div>
     <div class="kpi"><div class="lab">Bénéfice net du mois CAD${mentionPartielle(cur.manquants)}</div><div class="val green">${f(cur.benef)}</div></div>
     ${cur.resv>0 ? `<div class="kpi hl"><div class="lab">Fonds disponibles CAD</div><div class="val green">${f(cur.benef - cur.resv*RESERVE)}</div></div>
@@ -177,8 +178,8 @@ function render(k){
   const parSem = {};
   jours.forEach(r=>{
     const l = lundiDe(r[0]);
-    const s = parSem[l] || (parSem[l] = {jours:0,cmd:0,usd:0,cad:0,cogs:0,marge:0,remb:0,benef:0,manquants:0});
-    s.jours++; s.cmd+=r[1]; s.usd+=r[2]; s.cad+=r[3]; s.cogs+=r[4]; s.marge+=r[5];
+    const s = parSem[l] || (parSem[l] = {jours:0,cmd:0,usd:0,cad:0,cogs:0,marge:0,pub:0,remb:0,benef:0,manquants:0});
+    s.jours++; s.cmd+=r[1]; s.usd+=r[2]; s.cad+=r[3]; s.cogs+=r[4]; s.marge+=r[5]; s.pub+=(r[7]||0);
     s.remb+=remb(r); s.benef+=benef(r); s.manquants+=devisManquants(r);
   });
   const semaines = Object.keys(parSem).sort().reverse();
@@ -195,12 +196,12 @@ function render(k){
                : (complet ? "" : ` <span class="part">(${s.jours} jour${s.jours>1?"s":""} dans le mois)</span>`);
     sb.insertAdjacentHTML("beforeend",
      `<tr class="${enCours?"today":""}"><td>${libelleSemaine(l)}${note}</td><td>${s.jours}</td><td>${s.cmd}</td>`+
-     `<td>${f(s.usd)}</td><td>${f(s.cad)}</td><td>${f(s.cogs)}</td><td>${f(s.marge)}</td>`+
+     `<td>${f(s.usd)}</td><td>${f(s.cad)}</td><td>${f(s.cogs)}</td><td>${f(s.marge)}</td><td class="${s.pub>0?'neg':''}">${f(s.pub)}</td>`+
      `<td class="${s.remb>0?'neg':''}">${f(s.remb)}</td><td class="${b>=0?"pos":"neg"}">${f(b)}${mentionPartielle(s.manquants)}</td></tr>`);
   });
   document.getElementById("sf").innerHTML =
    `<tr class="tot"><td>TOTAL ${D.libelles[k]}</td><td>${cur.jours}</td><td>${cur.cmd}</td><td>${f(cur.usd)}</td>`+
-   `<td>${f(cur.cad)}</td><td>${f(cur.cogs)}</td><td>${f(cur.marge)}</td><td>${f(cur.remb)}</td><td>${f(cur.benef)}${mentionPartielle(cur.manquants)}</td></tr>`;
+   `<td>${f(cur.cad)}</td><td>${f(cur.cogs)}</td><td>${f(cur.marge)}</td><td>${f(cur.pub)}</td><td>${f(cur.remb)}</td><td>${f(cur.benef)}${mentionPartielle(cur.manquants)}</td></tr>`;
 
   document.getElementById("h-jour").innerHTML =
     `Détail jour par jour — ${D.libelles[k]} <span class="n">(du plus récent au plus ancien)</span>`;
@@ -211,11 +212,11 @@ function render(k){
     const b = benef(r);
     tb.insertAdjacentHTML("beforeend",
      `<tr class="${r[0]===dernier[0]?"today":""}"><td>${r[0]}</td><td>${r[1]}</td><td>${f(r[2])}</td><td>${f(r[3])}</td>`+
-     `<td>${f(r[4])}</td><td>${f(r[5])}</td><td class="${remb(r)>0?'neg':''}">${f(remb(r))}</td><td class="${b>=0?"pos":"neg"}">${f(b)}${mentionPartielle(devisManquants(r))}</td></tr>`);
+     `<td>${f(r[4])}</td><td>${f(r[5])}</td><td class="${(r[7]||0)>0?'neg':''}">${f(r[7]||0)}</td><td class="${remb(r)>0?'neg':''}">${f(remb(r))}</td><td class="${b>=0?"pos":"neg"}">${f(b)}${mentionPartielle(devisManquants(r))}</td></tr>`);
   });
   document.getElementById("tf").innerHTML =
    `<tr class="tot"><td>TOTAL ${D.libelles[k]}</td><td>${cur.cmd}</td><td>${f(cur.usd)}</td>`+
-   `<td>${f(cur.cad)}</td><td>${f(cur.cogs)}</td><td>${f(cur.marge)}</td><td>${f(cur.remb)}</td><td>${f(cur.benef)}${mentionPartielle(cur.manquants)}</td></tr>`;
+   `<td>${f(cur.cad)}</td><td>${f(cur.cogs)}</td><td>${f(cur.marge)}</td><td>${f(cur.pub)}</td><td>${f(cur.remb)}</td><td>${f(cur.benef)}${mentionPartielle(cur.manquants)}</td></tr>`;
   const couts = jours.filter(rapprochement);
   document.getElementById("couverture-couts").innerHTML = couts.length ?
     `<strong>Devis MaxDrop disponibles pour ${couts.reduce((n,r)=>n+rapprochement(r).quotes,0)} des ${couts.reduce((n,r)=>n+r[1],0)} commandes rapprochées.</strong><br>` +
@@ -278,19 +279,19 @@ const box = document.getElementById("passes");
 if(!passes.length){
   box.innerHTML = `<div class="empty">Aucun mois terminé pour l'instant — ${D.libelleMoisCourant} basculera ici automatiquement le 1<sup>er</sup> du mois prochain.</div>`;
 }else{
-  let tot={cmd:0,usd:0,cad:0,cogs:0,marge:0,remb:0,benef:0,manquants:0};
+  let tot={cmd:0,usd:0,cad:0,cogs:0,marge:0,pub:0,remb:0,benef:0,manquants:0};
   let html = `<table><thead><tr><th>Mois</th><th>Jours</th><th>Commandes</th><th>CA net USD</th>`+
-             `<th>CA net CAD</th><th>COGS CAD</th><th>Marge brute CAD</th><th>Remb. CAD</th><th>Bénéfice net CAD</th></tr></thead><tbody>`;
+             `<th>CA net CAD</th><th>COGS CAD</th><th>Marge brute CAD</th><th>Dépenses pub CAD</th><th>Remb. CAD</th><th>Bénéfice net CAD</th></tr></thead><tbody>`;
   passes.forEach(k=>{
     const m=parMois[k];
-    tot.cmd+=m.cmd; tot.usd+=m.usd; tot.cad+=m.cad; tot.cogs+=m.cogs; tot.marge+=m.marge; tot.remb+=m.remb; tot.benef+=m.benef; tot.manquants+=m.manquants;
+    tot.cmd+=m.cmd; tot.usd+=m.usd; tot.cad+=m.cad; tot.cogs+=m.cogs; tot.marge+=m.marge; tot.pub+=m.pub; tot.remb+=m.remb; tot.benef+=m.benef; tot.manquants+=m.manquants;
     const partiel = k===D.debutHistorique.slice(0,7) && D.debutHistorique.slice(8)!=="01"
       ? `<span class="part"> (à partir du ${D.debutHistorique})</span>` : "";
     html += `<tr><td>${D.libelles[k]}${partiel}</td><td>${m.jours}</td><td>${m.cmd}</td><td>${f(m.usd)}</td>`+
-            `<td>${f(m.cad)}</td><td>${f(m.cogs)}</td><td>${f(m.marge)}</td><td class="neg">${f(m.remb)}</td><td class="pos">${f(m.benef)}${mentionPartielle(m.manquants)}</td></tr>`;
+            `<td>${f(m.cad)}</td><td>${f(m.cogs)}</td><td>${f(m.marge)}</td><td class="neg">${f(m.pub)}</td><td class="neg">${f(m.remb)}</td><td class="pos">${f(m.benef)}${mentionPartielle(m.manquants)}</td></tr>`;
   });
   html += `</tbody><tfoot><tr class="tot"><td>TOTAL mois clos</td><td>—</td><td>${tot.cmd}</td><td>${f(tot.usd)}</td>`+
-          `<td>${f(tot.cad)}</td><td>${f(tot.cogs)}</td><td>${f(tot.marge)}</td><td>${f(tot.remb)}</td><td>${f(tot.benef)}${mentionPartielle(tot.manquants)}</td></tr></tfoot></table>`;
+          `<td>${f(tot.cad)}</td><td>${f(tot.cogs)}</td><td>${f(tot.marge)}</td><td>${f(tot.pub)}</td><td>${f(tot.remb)}</td><td>${f(tot.benef)}${mentionPartielle(tot.manquants)}</td></tr></tfoot></table>`;
   box.innerHTML = html;
 }
 
