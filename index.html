@@ -22,6 +22,8 @@
         padding:7px 16px;font-size:13px;cursor:pointer;font-weight:600;font-family:inherit}
   .chip:hover{border-color:var(--gold)}
   .chip.on{background:var(--gold);border-color:var(--gold);color:#fff}
+  .nav.annees .chip{font-size:15px;padding:9px 22px}
+  .nav.annees{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:10px}
   .cards{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:6px}
   .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;min-width:150px;flex:1}
   .kpi.hl{border-color:var(--gold);background:linear-gradient(180deg,#fffdf8,#fdf7ec)}
@@ -51,11 +53,13 @@
 <h1>Pure Majesty Pets — Ventes & Bénéfices</h1>
 <div class="sub" id="sub"></div>
 
+<div class="nav annees" id="nav-annees"></div>
 <div class="nav" id="nav"></div>
 
 <h2 id="h-mtd"></h2>
 <div class="cards" id="mtd"></div>
 
+<div id="vue-mois">
 <h2 id="h-sem"></h2>
 <table><thead><tr>
   <th>Semaine</th><th>Jours</th><th>Commandes</th><th>CA net USD</th><th>CA net CAD</th>
@@ -70,6 +74,11 @@
 
 <div id="couverture-couts" class="foot"></div>
 
+</div>
+
+<h2 id="h-passes"></h2>
+<div id="passes"></div>
+
 <h2 id="h-stock"></h2>
 <div class="cards" id="stock-kpi"></div>
 <div id="stock-tbl"></div>
@@ -77,9 +86,6 @@
 <h2 id="h-backlog"></h2>
 <div class="cards" id="backlog-kpi"></div>
 <div id="backlog-tbl"></div>
-
-<h2>Mois passés <span class="n">— récapitulatif ; cliquez un mois en haut de page pour son détail jour par jour</span></h2>
-<div id="passes"></div>
 
 <div class="foot" id="foot"></div>
 
@@ -135,24 +141,90 @@ D.rows.forEach(r=>{
   m.jours++; m.cmd+=r[1]; m.usd+=r[2]; m.cad+=r[3]; m.cogs+=r[4]; m.marge+=r[5]; m.pub+=(r[7]||0); m.remb+=remb(r); m.benef+=benef(r); m.resv+=benef(r)*part(r); m.manquants+=devisManquants(r);
 });
 
-/* ---------- navigation par mois ---------- */
+/* ---------- navigation par année puis par mois ---------- */
 const dernier = D.rows[D.rows.length-1];
 const moisListe = Object.keys(parMois).sort().reverse();   // récent en premier
+const NOMS_MOIS = ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
+moisListe.forEach(k=>{ if(!D.libelles[k]) D.libelles[k] = NOMS_MOIS[+k.slice(5)-1]+" "+k.slice(0,4); });
+D.moisCourant = dernier[0].slice(0,7);
+D.libelleMoisCourant = D.libelles[D.moisCourant];
+const TOUT = "all";
+// une année apparaît dès qu'elle commence, même avant sa première journée enregistrée
+const anneeMax = Math.max(2027, new Date().getUTCFullYear(), +dernier[0].slice(0,4));
+const annees = [];
+for(let a=anneeMax; a>=+D.debutHistorique.slice(0,4); a--) annees.push(String(a));
+let anneeChoisie = dernier[0].slice(0,4);
 
 document.getElementById("sub").textContent =
-  `Dernier jour : ${dernier[0]} — ${dernier[1]} commandes. Historique depuis le ${D.debutHistorique}. Cliquez un mois pour voir chacun de ses jours.`;
+  `Dernier jour : ${dernier[0]} — ${dernier[1]} commandes. Historique depuis le ${D.debutHistorique}. Choisissez une année puis un mois, ou « All time ».`;
 
+const navA = document.getElementById("nav-annees");
 const nav = document.getElementById("nav");
-nav.innerHTML = moisListe.map(k=>
-  `<button type="button" class="chip" data-m="${k}" id="chip-${k}">${D.libelles[k]}</button>`).join("");
-nav.addEventListener("click", e=>{
-  const b = e.target.closest("button[data-m]");
-  if(b) render(b.dataset.m);
-});
+const chip = (attr,val,texte,actif) => `<button type="button" class="chip${actif?" on":""}" data-${attr}="${val}">${texte}</button>`;
+navA.addEventListener("click", e=>{ const b=e.target.closest("button[data-a]"); if(b) afficher(b.dataset.a, null); });
+nav.addEventListener("click", e=>{ const b=e.target.closest("button[data-m]"); if(b) afficher(anneeChoisie, b.dataset.m||null); });
+
+// mois = null : vue de l'année entière (ou de tout l'historique)
+function afficher(annee, mois){
+  anneeChoisie = annee;
+  const mA = moisListe.filter(k=>annee===TOUT || k.startsWith(annee));
+  navA.innerHTML = annees.map(a=>chip("a",a,a,a===annee)).join("") + chip("a",TOUT,"All time",annee===TOUT);
+  nav.innerHTML = (annee===TOUT || !mA.length) ? "" :
+    chip("m","","Toute l'année "+annee,!mois) + mA.map(k=>chip("m",k,D.libelles[k],k===mois)).join("");
+  document.getElementById("vue-mois").style.display = mois ? "" : "none";
+  const titre = document.getElementById("h-passes"), box = document.getElementById("passes");
+  if(mois){
+    renderMois(mois);
+    const autres = mA.filter(k=>k!==D.moisCourant);
+    titre.innerHTML = autres.length ? `Mois passés ${annee} <span class="n">— cliquez un mois en haut de page pour son détail jour par jour</span>` : "";
+    box.innerHTML = autres.length ? tableau("Mois", autres.map(k=>[libelleMois(k), parMois[k]]), "TOTAL mois clos "+annee) : "";
+    return;
+  }
+  const nom = annee===TOUT ? "All time" : annee;
+  if(!mA.length){
+    document.getElementById("h-mtd").innerHTML = nom;
+    document.getElementById("mtd").innerHTML = `<div class="empty" style="flex:1">Aucune journée enregistrée en ${annee} pour l'instant. La première apparaîtra ici automatiquement.</div>`;
+    titre.innerHTML = ""; box.innerHTML = "";
+    return;
+  }
+  const t = somme(mA.map(k=>parMois[k]));
+  const debut = D.rows.find(r=>annee===TOUT || r[0].startsWith(annee))[0];
+  const fin = D.rows.filter(r=>annee===TOUT || r[0].startsWith(annee)).pop()[0];
+  document.getElementById("h-mtd").innerHTML =
+    `${nom} — total <span class="n">(du ${debut} au ${fin} : ${t.jours} jours, ${t.cmd} commandes)</span>`;
+  document.getElementById("mtd").innerHTML = [
+    ["CA net USD",f(t.usd),"","hl"],["CA net CAD",f(t.cad),"gold","hl"],["COGS CAD",f(t.cogs)],["Marge brute CAD",f(t.marge)],
+    ["Dépenses publicitaires CAD",f(t.pub),"neg"],["Remboursements CAD",f(t.remb),"neg"],
+    ["Bénéfice net CAD"+mentionOpt(t.manquants),f(t.benef),"green"],["Panier moyen CAD",f(t.cmd?t.cad/t.cmd:0)]
+  ].map(c=>`<div class="kpi ${c[3]||""}"><div class="lab">${c[0]}</div><div class="val ${c[2]||""}">${c[1]}</div></div>`).join("");
+  let h = "";
+  if(annee===TOUT){
+    const lignes = annees.filter(a=>moisListe.some(k=>k.startsWith(a)))
+      .map(a=>[a, somme(moisListe.filter(k=>k.startsWith(a)).map(k=>parMois[k]))]);
+    h += tableau("Année", lignes, "TOTAL all time") + "<h2>Mois par mois</h2>";
+  }
+  titre.innerHTML = annee===TOUT ? "Année par année" : "Mois par mois — "+annee;
+  box.innerHTML = h + tableau("Mois", mA.map(k=>[libelleMois(k), parMois[k]]), "TOTAL "+nom);
+}
+
+const CHAMPS = ["jours","cmd","usd","cad","cogs","marge","pub","remb","benef","resv","manquants"];
+function somme(liste){
+  const t = {}; CHAMPS.forEach(c=>t[c]=liste.reduce((n,m)=>n+(m[c]||0),0)); return t;
+}
+const mentionOpt = n => n ? ' <span class="part">(partiel)</span>' : "";
+const libelleMois = k => D.libelles[k] + (k===D.debutHistorique.slice(0,7) && D.debutHistorique.slice(8)!=="01"
+  ? `<span class="part"> (à partir du ${D.debutHistorique})</span>` : "");
+function tableau(entete, lignes, libelleTotal){
+  const ligne = (nom,m,cls) => `<tr class="${cls||""}"><td>${nom}</td><td>${m.jours}</td><td>${m.cmd}</td><td>${f(m.usd)}</td>`+
+    `<td>${f(m.cad)}</td><td>${f(m.cogs)}</td><td>${f(m.marge)}</td><td class="neg">${f(m.pub)}</td><td class="neg">${f(m.remb)}</td>`+
+    `<td class="${m.benef>=0?"pos":"neg"}">${f(m.benef)}${mentionOpt(m.manquants)}</td></tr>`;
+  return `<table><thead><tr><th>${entete}</th><th>Jours</th><th>Commandes</th><th>CA net USD</th><th>CA net CAD</th>`+
+    `<th>COGS CAD</th><th>Marge brute CAD</th><th>Dépenses pub CAD</th><th>Remb. CAD</th><th>Bénéfice net CAD</th></tr></thead>`+
+    `<tbody>${lignes.map(l=>ligne(l[0],l[1])).join("")}</tbody><tfoot>${ligne(libelleTotal, somme(lignes.map(l=>l[1])), "tot")}</tfoot></table>`;
+}
 
 /* ---------- rendu d'un mois (KPI + tableau jour par jour) ---------- */
-function render(k){
-  moisListe.forEach(m=>document.getElementById("chip-"+m).classList.toggle("on", m===k));
+function renderMois(k){
   const cur = parMois[k];
   const jours = D.rows.filter(r=>ym(r)===k);
   const courant = k===D.moisCourant;
@@ -225,7 +297,6 @@ function render(k){
       return `${jourCourt(r[0])} — ${rapport.quotes}/${r[1]} devis. En attente pour ${rapport.missing.join(", ")}.`;
     }).join("<br>") : "";
 }
-render(D.moisCourant);
 
 /* ---------- unités Shopify à expédier et stock ---------- */
 if(D.stock){
@@ -273,27 +344,7 @@ if(D.backlog){
   document.getElementById("backlog-tbl").innerHTML = h;
 }
 
-/* ---------- mois passés ---------- */
-const passes = Object.keys(parMois).filter(k=>k!==D.moisCourant).sort().reverse();
-const box = document.getElementById("passes");
-if(!passes.length){
-  box.innerHTML = `<div class="empty">Aucun mois terminé pour l'instant — ${D.libelleMoisCourant} basculera ici automatiquement le 1<sup>er</sup> du mois prochain.</div>`;
-}else{
-  let tot={cmd:0,usd:0,cad:0,cogs:0,marge:0,pub:0,remb:0,benef:0,manquants:0};
-  let html = `<table><thead><tr><th>Mois</th><th>Jours</th><th>Commandes</th><th>CA net USD</th>`+
-             `<th>CA net CAD</th><th>COGS CAD</th><th>Marge brute CAD</th><th>Dépenses pub CAD</th><th>Remb. CAD</th><th>Bénéfice net CAD</th></tr></thead><tbody>`;
-  passes.forEach(k=>{
-    const m=parMois[k];
-    tot.cmd+=m.cmd; tot.usd+=m.usd; tot.cad+=m.cad; tot.cogs+=m.cogs; tot.marge+=m.marge; tot.pub+=m.pub; tot.remb+=m.remb; tot.benef+=m.benef; tot.manquants+=m.manquants;
-    const partiel = k===D.debutHistorique.slice(0,7) && D.debutHistorique.slice(8)!=="01"
-      ? `<span class="part"> (à partir du ${D.debutHistorique})</span>` : "";
-    html += `<tr><td>${D.libelles[k]}${partiel}</td><td>${m.jours}</td><td>${m.cmd}</td><td>${f(m.usd)}</td>`+
-            `<td>${f(m.cad)}</td><td>${f(m.cogs)}</td><td>${f(m.marge)}</td><td class="neg">${f(m.pub)}</td><td class="neg">${f(m.remb)}</td><td class="pos">${f(m.benef)}${mentionPartielle(m.manquants)}</td></tr>`;
-  });
-  html += `</tbody><tfoot><tr class="tot"><td>TOTAL mois clos</td><td>—</td><td>${tot.cmd}</td><td>${f(tot.usd)}</td>`+
-          `<td>${f(tot.cad)}</td><td>${f(tot.cogs)}</td><td>${f(tot.marge)}</td><td>${f(tot.pub)}</td><td>${f(tot.remb)}</td><td>${f(tot.benef)}${mentionPartielle(tot.manquants)}</td></tr></tfoot></table>`;
-  box.innerHTML = html;
-}
+afficher(anneeChoisie, D.moisCourant);
 
 document.getElementById("foot").innerHTML =
  "Les journées sont des journées GMT (00:00–24:00 UTC) ; tout l'historique a été recalculé en GMT le 2026-11-15 (COGS : exact depuis le 1er novembre, ratio COGS/CA des anciennes fenêtres 22 h avant).<br>"+
